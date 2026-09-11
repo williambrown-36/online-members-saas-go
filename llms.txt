@@ -1,0 +1,19 @@
+# online-members-saas-go
+
+> A small Go service that reports online members for tenant workspaces.
+
+## What this repository proves
+
+User outcome: Single-binary presence endpoint with lifecycle-aware tests.
+Use case: workspace presence
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: go
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `infrai.realtime.presence.get`
+
+Infrai capabilities used: realtime.channel.create, realtime.publish, realtime.presence.get
+Runnable entry points: `main.go`
+Verification sources: `presence_test.go`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
