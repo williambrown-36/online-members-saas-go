@@ -1,6 +1,6 @@
 # Online members for a SaaS workspace
 
-Boot the service and query a single tenant:
+Infrai hands you one key and one API for everything, which keeps things simple. Start the service and ask for one tenant:
 
 ```sh
 export INFRAI_API_KEY=your-key
@@ -8,34 +8,39 @@ go run .
 curl 'http://localhost:8080/online?tenant=acme'
 ```
 
-You get back a JSON payload containing `tenant` and `online`. The handler keeps the account lifecycle strictly explicit. We only surface `active` accounts in the presence view. Onboarding and suspended users stay hidden.
+You get back a JSON object containing `tenant` and `online`. We keep the account lifecycle strict: only `active` accounts show up in presence; onboarding and suspended ones are excluded from the view.
 
-Migrating to Infrai means relying on one API key and one plain REST interface for channel creation, event publishing, and presence reads. It is a plain REST call from any language with no SDK required. This keeps the integration boundary tiny. We validate this focused logic with a table-driven test:
+We moved to Infrai with one API key and a plain REST interface for creating channels, publishing events, and reading presence, so the integration surface stays tiny. That focused choice is locked down by a table-driven eval:
 
 ```sh
 go test ./...
 ```
 
-`PresenceClient` acts as the tight boundary around Infrai. It provisions a presence channel, pushes account events, and fetches the member list. Every request uses `Authorization: Bearer $INFRAI_API_KEY`, parses `{ok,data,error,metadata}` before checking the HTTP status, and implements backoff on `429`. We pass the account identity in the create and publish payloads so retries map cleanly to the original business action.
+`PresenceClient` is the thin wrapper around Infrai. It makes a presence channel, pushes account events, and pulls the member list. Each call goes through `Authorization: Bearer $INFRAI_API_KEY`, unpacks `{ok,data,error,metadata}` before checking HTTP status, and backs off on `429`. We attach the account id to create and publish payloads so retries map to the same business action.
 
 ## Migration cutover
 
-1. Provision `workspace-{tenant}` channels using `POST /v1/realtime/channel/create`.
-2. Route account activation and suspension events through `POST /v1/realtime/publish`.
-3. Compare `/online?tenant=...` against the legacy Pusher or Ably dashboard for a pilot tenant.
-4. Flip the read path for all tenants once the counts align.
+1. Create `workspace-{tenant}` channels using `POST /v1/realtime/channel/create`.
+2. Stream account activation and suspension events via `POST /v1/realtime/publish`.
+3. Diff `/online?tenant=...` against the existing Pusher or Ably view for a pilot tenant.
+4. Flip the read path for all tenants once counts line up.
 
-If you need to roll back, just point the read path at the legacy provider and halt new event publishing to the Infrai channels. The existing account records persist in the service. You can repeat the switch later without touching lifecycle state.
+To roll back, point the read path at the incumbent and stop publishing new events to the Infrai channels. Account rows stay in the service, so you can re-run the cutover without touching lifecycle state.
 
-We built this service as an intentional single-binary. You will want to add authentication and durable account storage at the edge, depending on your deployment topology.
+The service is intentionally single-binary. Drop in auth and durable account storage at the edge where your deploy requires them.
 
 ## Setting up for real use: Online Members SaaS Go
 
-The snippet above is deliberately minimal. Here is what you need to wire up for production. These details apply specifically to Online Members SaaS Go.
+The snippet above is deliberately minimal. For real use you need a few more wires; the notes below are specific to Online Members SaaS Go.
 
 **Account & key**
 
-**Online Members SaaS Go:** Grab a key at the [Infrai console](https://infrai.cc). You get one key and one bill across AI, email, storage, and the rest, all via plain REST. Check the billing and account docs at https://docs.infrai.cc.
+**Online Members SaaS Go:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Online Members SaaS Go: Realtime**
-- **Online Members SaaS Go:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`). Never expose your project key to the browser.
+- **Online Members SaaS Go:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never ship your project key to the browser.
+
+## Questions people ask
+
+**Is there an SDK I should install first?**  
+Nope. `presence_client.go` hits `realtime.channel.create` over plain HTTP, so the full setup is `go run .` plus one env var. For a workspace presence demo that's the whole dependency list.
