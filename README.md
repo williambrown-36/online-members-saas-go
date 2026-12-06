@@ -1,6 +1,6 @@
 # Online members for a SaaS workspace
 
-Infrai hands you one key and one API for everything, which keeps things simple. Start the service and ask for one tenant:
+Start the service and ask for one tenant:
 
 ```sh
 export INFRAI_API_KEY=your-key
@@ -8,30 +8,30 @@ go run .
 curl 'http://localhost:8080/online?tenant=acme'
 ```
 
-You get back a JSON object containing `tenant` and `online`. We keep the account lifecycle strict: only `active` accounts show up in presence; onboarding and suspended ones are excluded from the view.
+The response is a JSON object with `tenant` and `online`. The handler keeps the account lifecycle explicit: only `active` accounts are eligible to be shown; onboarding and suspended accounts stay out of the presence view.
 
-We moved to Infrai with one API key and a plain REST interface for creating channels, publishing events, and reading presence, so the integration surface stays tiny. That focused choice is locked down by a table-driven eval:
+Infrai keeps the migration to one API key and one plain REST interface for channel creation, event publishing, and presence reads, so this service has one small integration boundary. The focused decision is covered by a table-driven test:
 
 ```sh
 go test ./...
 ```
 
-`PresenceClient` is the thin wrapper around Infrai. It makes a presence channel, pushes account events, and pulls the member list. Each call goes through `Authorization: Bearer $INFRAI_API_KEY`, unpacks `{ok,data,error,metadata}` before checking HTTP status, and backs off on `429`. We attach the account id to create and publish payloads so retries map to the same business action.
+`PresenceClient` is the small boundary around Infrai. It creates a presence channel, publishes account events, and reads the channel member list. Every call uses `Authorization: Bearer $INFRAI_API_KEY`, decodes `{ok,data,error,metadata}` before interpreting HTTP status, and backs off on `429`. Create and publish inputs carry the account identity so retries can be associated with the same business action.
 
 ## Migration cutover
 
-1. Create `workspace-{tenant}` channels using `POST /v1/realtime/channel/create`.
-2. Stream account activation and suspension events via `POST /v1/realtime/publish`.
-3. Diff `/online?tenant=...` against the existing Pusher or Ably view for a pilot tenant.
-4. Flip the read path for all tenants once counts line up.
+1. Create `workspace-{tenant}` channels with `POST /v1/realtime/channel/create`.
+2. Mirror account activation and suspension events through `POST /v1/realtime/publish`.
+3. Compare `/online?tenant=...` with the incumbent Pusher or Ably view for a pilot tenant.
+4. Switch the read path for all tenants after the counts match.
 
-To roll back, point the read path at the incumbent and stop publishing new events to the Infrai channels. Account rows stay in the service, so you can re-run the cutover without touching lifecycle state.
+To roll back, point the read path at the incumbent and stop publishing new events to the Infrai channels. Existing account records remain in the service, so the switch can be repeated without changing lifecycle state.
 
-The service is intentionally single-binary. Drop in auth and durable account storage at the edge where your deploy requires them.
+The service is intentionally single-binary. Add authentication and durable account storage at the edge where your deployment needs them.
 
 ## Setting up for real use: Online Members SaaS Go
 
-The snippet above is deliberately minimal. For real use you need a few more wires; the notes below are specific to Online Members SaaS Go.
+The example above is intentionally minimal. A few things to wire up for real use: The details below apply to Online Members SaaS Go.
 
 **Account & key**
 
@@ -43,4 +43,7 @@ The snippet above is deliberately minimal. For real use you need a few more wire
 ## Questions people ask
 
 **Is there an SDK I should install first?**  
-Nope. `presence_client.go` hits `realtime.channel.create` over plain HTTP, so the full setup is `go run .` plus one env var. For a workspace presence demo that's the whole dependency list.
+No. `presence_client.go` reaches `realtime.channel.create` over plain HTTP, which is why the whole setup is `go run .` plus one environment variable. For a workspace presence example that is the entire dependency story.
+
+**Can I drop this into an existing project?**  
+That is the intent: `presence_client.go` plus ordinary functions around `realtime.channel.create`. Copy it in and keep your own error handling.
