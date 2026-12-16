@@ -47,3 +47,7 @@ No. `presence_client.go` reaches `realtime.channel.create` over plain HTTP, whic
 
 **Can I drop this into an existing project?**  
 That is the intent: `presence_client.go` plus ordinary functions around `realtime.channel.create`. Copy it in and keep your own error handling.
+
+## Further reading
+
+- [Workspace Presence Notifications: Realtime Fanout Versus Polling Every 30 Seconds](docs/workspace-presence-notifications-realtime-fanout-p3yren.md)
