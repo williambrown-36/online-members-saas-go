@@ -50,4 +50,5 @@ That is the intent: `presence_client.go` plus ordinary functions around `realtim
 
 ## Further reading
 
+- [2026 Editor Screen Sharing Recovery Through Participant Permissions and Accurate Presence](docs/2026-editor-screen-sharing-recovery-through-parti-1y1u99.md)
 - [Workspace Presence Notifications: Realtime Fanout Versus Polling Every 30 Seconds](docs/workspace-presence-notifications-realtime-fanout-p3yren.md)
